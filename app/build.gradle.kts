@@ -64,7 +64,7 @@ tasks.withType<KotlinCompile>().configureEach {
 android {
     namespace = "ru.bitvibe.waggy"
     compileSdk {
-        release(version = 37) {
+        version = release(version = 37) {
             minorApiLevel = 2
         }
     }

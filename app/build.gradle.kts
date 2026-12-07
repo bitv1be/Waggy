@@ -19,7 +19,8 @@ val env = Properties().apply {
 
 val releaseVersionCodeInput = providers.environmentVariable("VERSION_CODE").orNull
 val releaseVersionCode = releaseVersionCodeInput?.toIntOrNull()
-val releaseVersionName = providers.environmentVariable("VERSION_NAME").orNull?.takeIf { it.isNotBlank() }
+val releaseVersionName =
+    providers.environmentVariable("VERSION_NAME").orNull?.takeIf { it.isNotBlank() }
 val releaseKeystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
 val releaseKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
 val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
@@ -39,12 +40,12 @@ check(releaseVersionCodeInput == null || releaseVersionCode != null && releaseVe
 }
 check(!releaseTaskRequested || releaseSigningConfigured) {
     "Release signing is not configured. Set ANDROID_KEYSTORE_PATH, " +
-        "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+            "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
 }
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
+        jvmTarget = JvmTarget.JVM_21
     }
 }
 
@@ -62,7 +63,11 @@ tasks.withType<KotlinCompile>().configureEach {
 
 android {
     namespace = "ru.bitvibe.waggy"
-    compileSdk = 37
+    compileSdk {
+        release(version = 37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "ru.bitvibe.waggy"
@@ -123,8 +128,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {

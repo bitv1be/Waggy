@@ -51,16 +51,4 @@ object AppModule {
             "waggy.db"
         ).build()
     }
-
-    @Provides
-    @Singleton
-    fun provideThemePreferences(@ApplicationContext context: Context): ru.bitvibe.waggy.domain.preferences.ThemePreferences {
-        return ru.bitvibe.waggy.data.preferences.ThemePreferencesImpl(context)
-    }
-
-    @Provides
-    @Singleton
-    fun provideWidgetPreferences(@ApplicationContext context: Context): ru.bitvibe.waggy.domain.preferences.WidgetPreferences {
-        return ru.bitvibe.waggy.data.preferences.WidgetPreferencesImpl(context)
-    }
 }

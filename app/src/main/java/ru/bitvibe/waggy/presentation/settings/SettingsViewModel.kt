@@ -12,14 +12,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.bitvibe.waggy.BuildConfig
 import ru.bitvibe.waggy.data.update.AppUpdateDownloader
 import ru.bitvibe.waggy.domain.models.Favorite
+import ru.bitvibe.waggy.domain.preferences.ThemeMode
 import ru.bitvibe.waggy.domain.preferences.ThemePreferences
 import ru.bitvibe.waggy.domain.preferences.WidgetPreferences
 import ru.bitvibe.waggy.domain.usecase.CheckForAppUpdateUseCase
@@ -29,7 +30,6 @@ import ru.bitvibe.waggy.domain.usecase.ToggleBreedFavoriteUseCase
 import ru.bitvibe.waggy.domain.usecase.ToggleBreedParams
 import ru.bitvibe.waggy.domain.usecase.UseCase
 import ru.bitvibe.waggy.presentation.widget.BreedWidgetReceiver
-import ru.bitvibe.waggy.presentation.widget.BreedWidgetWorker
 import javax.inject.Inject
 
 @HiltViewModel
@@ -50,8 +50,13 @@ class SettingsViewModel @Inject constructor(
     private val _state = MutableStateFlow(SettingsUiState())
     val state = _state.asStateFlow()
 
-    val isDarkMode: StateFlow<Boolean?> = themePreferences.isDarkMode
-    val widgetPeriodMinutes: StateFlow<Long> = widgetPreferences.updatePeriodMinutes
+    val isDarkMode: Flow<ThemeMode> = themePreferences.themeMode
+
+    fun widgetIds(): List<Int> = AppWidgetManager.getInstance(context)
+        .getAppWidgetIds(ComponentName(context, BreedWidgetReceiver::class.java))
+        .sorted()
+
+    fun widgetSettings(id: Int?) = widgetPreferences.settings(id)
 
     init {
         loadFavorites()
@@ -62,8 +67,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.OnRefresh -> loadFavorites()
             is SettingsEvent.OnRemove -> removeFavorite(event.favorite)
             is SettingsEvent.OnClearAll -> clearAllFavorites()
-            is SettingsEvent.OnSetTheme -> setThemeMode(event.isDark)
-            is SettingsEvent.OnSetWidgetPeriod -> setWidgetPeriod(event.minutes)
+            is SettingsEvent.OnSetTheme -> setThemeMode(event.mode)
             SettingsEvent.OnCheckForUpdate -> checkForUpdate()
             SettingsEvent.OnDownloadUpdate -> downloadUpdate()
             SettingsEvent.OnInstallerLaunched -> markUpdateDownloaded()
@@ -180,8 +184,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun markInstallLaunchFailed() {
         _state.update { state ->
-            val updateState = state.appUpdateState
-            val downloaded = when (updateState) {
+            val downloaded = when (val updateState = state.appUpdateState) {
                 is AppUpdateUiState.ReadyToInstall -> AppUpdateUiState.Downloaded(
                     update = updateState.update,
                     apkUri = updateState.apkUri,
@@ -272,24 +275,9 @@ class SettingsViewModel @Inject constructor(
         loadFavorites()
     }
 
-    private fun setThemeMode(isDark: Boolean?) {
+    private fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch(Dispatchers.IO) {
-            themePreferences.setDarkMode(isDark)
-        }
-    }
-
-    private fun setWidgetPeriod(minutes: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
-            widgetPreferences.setUpdatePeriodMinutes(minutes)
-
-            // Re-enqueue work for all widgets with the new interval
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val componentName = ComponentName(context, BreedWidgetReceiver::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-
-            appWidgetIds.forEach { appWidgetId ->
-                BreedWidgetWorker.enqueuePeriodicWork(context, appWidgetId, force = true)
-            }
+            themePreferences.setThemeMode(mode)
         }
     }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="ru.bitvibe.waggy.presentation.widget.settings.WidgetSettingsActivity"
     android:description="@string/widget_description"
     android:minWidth="110dp"
     android:minHeight="110dp"

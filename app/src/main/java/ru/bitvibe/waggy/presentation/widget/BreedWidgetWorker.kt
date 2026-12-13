@@ -5,25 +5,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.os.Build
 import android.util.Log
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.core.graphics.createBitmap
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.toPath
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -47,12 +38,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import ru.bitvibe.waggy.BuildConfig
 import ru.bitvibe.waggy.R
-import ru.bitvibe.waggy.data.preferences.WidgetPreferencesImpl
 import ru.bitvibe.waggy.domain.usecase.GetRandomFavoriteBreedUseCase
 import ru.bitvibe.waggy.domain.usecase.UseCase
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.time.Duration
 
 @HiltWorker
 class BreedWidgetWorker @AssistedInject constructor(
@@ -62,7 +53,6 @@ class BreedWidgetWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     companion object {
         const val APP_WIDGET_ID_EXTRA = "app_widget_id_extra"
-        private const val ONE_TIME_POSTFIX = "_onetime"
         private const val TAG = "BreedWidgetWorker"
 
         private val SEGMENTER_OPTIONS = SubjectSegmenterOptions.Builder()
@@ -72,7 +62,8 @@ class BreedWidgetWorker @AssistedInject constructor(
         fun enqueuePeriodicWork(
             context: Context,
             appWidgetId: Int,
-            force: Boolean = false
+            period: Duration,
+            force: Boolean = false,
         ) {
             val workManager = WorkManager.getInstance(context)
             val inputData = Data.Builder()
@@ -80,42 +71,26 @@ class BreedWidgetWorker @AssistedInject constructor(
                 .build()
 
             val uniqueWorkName = "${BreedWidgetWorker::class.java.simpleName}-$appWidgetId"
-            val prefs = WidgetPreferencesImpl(context)
-            val intervalMinutes = prefs.updatePeriodMinutes.value
+            val request = PeriodicWorkRequestBuilder<BreedWidgetWorker>(
+                period.inWholeMinutes,
+                TimeUnit.MINUTES,
+            ).setInputData(inputData).build()
 
-            if (intervalMinutes == -1L) {
-                workManager.cancelUniqueWork(uniqueWorkName)
-
-                val oneTimeRequest = OneTimeWorkRequestBuilder<BreedWidgetWorker>()
-                    .setInitialDelay(30, TimeUnit.SECONDS)
-                    .setInputData(inputData)
-                    .build()
-                workManager.enqueueUniqueWork(
-                    uniqueWorkName + ONE_TIME_POSTFIX,
-                    ExistingWorkPolicy.APPEND_OR_REPLACE,
-                    oneTimeRequest
-                )
-            } else {
-                workManager.cancelUniqueWork(uniqueWorkName + ONE_TIME_POSTFIX)
-
-                val request =
-                    PeriodicWorkRequestBuilder<BreedWidgetWorker>(intervalMinutes, TimeUnit.MINUTES)
-                        .setInputData(inputData)
-                        .build()
-
-                workManager.enqueueUniquePeriodicWork(
-                    uniqueWorkName = uniqueWorkName,
-                    existingPeriodicWorkPolicy = if (force) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
-                    request = request
-                )
-            }
+            workManager.enqueueUniquePeriodicWork(
+                uniqueWorkName = uniqueWorkName,
+                existingPeriodicWorkPolicy = if (force) {
+                    ExistingPeriodicWorkPolicy.UPDATE
+                } else {
+                    ExistingPeriodicWorkPolicy.KEEP
+                },
+                request = request,
+            )
         }
 
         fun cancel(context: Context, appWidgetId: Int) {
             val uniqueWorkName = "${BreedWidgetWorker::class.java.simpleName}-$appWidgetId"
             val workManager = WorkManager.getInstance(context)
             workManager.cancelUniqueWork(uniqueWorkName)
-            workManager.cancelUniqueWork(uniqueWorkName + ONE_TIME_POSTFIX)
         }
     }
 
@@ -135,7 +110,6 @@ class BreedWidgetWorker @AssistedInject constructor(
         return Result.success()
     }
 
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     private suspend fun updateWidget(glanceId: GlanceId) = withContext(Dispatchers.IO) {
         updateAppWidgetState(
             context = context,
@@ -181,42 +155,19 @@ class BreedWidgetWorker @AssistedInject constructor(
 
         try {
             coroutineScope {
+                val size = maxOf(bitmap.width, bitmap.height)
                 val foregroundDeferred = async(Dispatchers.Default) {
                     segmentDog(bitmap)?.let { image ->
                         try {
-                            val size = maxOf(bitmap.width, bitmap.height)
-                            val aligned = createAlignedWidgetBitmap(
-                                inputBitmap = image,
-                                widthPx = size,
-                                heightPx = size,
-                                polygon = MaterialShapes.SemiCircle,
-                                clipToPolygon = false
-                            )
-                            try {
-                                aligned.toCompressedByteArray(quality = 80)
-                            } finally {
-                                aligned.recycle()
-                            }
+                            image.toWidgetPhoto(size)
                         } finally {
                             image.recycle()
                         }
                     }
                 }
-
                 val backgroundDeferred = async(Dispatchers.Default) {
-                    val size = maxOf(bitmap.width, bitmap.height)
-                    val clipped = createAlignedWidgetBitmap(
-                        inputBitmap = bitmap,
-                        widthPx = size,
-                        heightPx = size,
-                        polygon = MaterialShapes.SemiCircle,
-                        clipToPolygon = true
-                    )
-                    try {
-                        clipped.toCompressedByteArray(quality = 80)
-                    } finally {
-                        clipped.recycle()
-                    }
+                    // Keep the entire square so changing the mask doesn't require another download.
+                    bitmap.toWidgetPhoto(size)
                 }
 
                 val foreground = foregroundDeferred.await()
@@ -231,7 +182,8 @@ class BreedWidgetWorker @AssistedInject constructor(
                             breedName = newBreed.breedName,
                             subBreedName = newBreed.subBreedName,
                             backgroundImage = background,
-                            foregroundImage = foreground
+                            foregroundImage = foreground,
+                            isFullPhoto = true,
                         )
                     }
                 )
@@ -272,54 +224,23 @@ class BreedWidgetWorker @AssistedInject constructor(
         BreedAppWidget.update(context, glanceId)
     }
 
-    private suspend fun createAlignedWidgetBitmap(
-        inputBitmap: Bitmap,
-        widthPx: Int,
-        heightPx: Int,
-        polygon: RoundedPolygon,
-        clipToPolygon: Boolean
-    ): Bitmap = withContext(Dispatchers.Default) {
-        val output = createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        if (clipToPolygon) {
-            val basePath = polygon.toPath()
-            val pathScaleMatrix = Matrix().apply {
-                setScale(widthPx.toFloat(), heightPx.toFloat())
-            }
-            val scaledPath = Path()
-            basePath.transform(pathScaleMatrix, scaledPath)
-            canvas.drawPath(scaledPath, paint)
-            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        }
-
-        val scale: Float
-        val dx: Float
-        val dy: Float
-
-        if (inputBitmap.width * heightPx > widthPx * inputBitmap.height) {
-            scale = heightPx.toFloat() / inputBitmap.height.toFloat()
-            dx = (widthPx - inputBitmap.width * scale) * 0.5f
-            dy = 0f
-        } else {
-            scale = widthPx.toFloat() / inputBitmap.width.toFloat()
-            dx = 0f
-            dy = (heightPx - inputBitmap.height * scale) * 0.2f
-        }
-
-        val bitmapMatrix = Matrix().apply {
+    private fun Bitmap.toWidgetPhoto(size: Int): ByteArray {
+        val scale = size.toFloat() / minOf(width, height)
+        val matrix = Matrix().apply {
             setScale(scale, scale)
-            postTranslate(dx, dy)
+            postTranslate((size - width * scale) * 0.5f, (size - height * scale) * 0.2f)
         }
-
-        canvas.drawBitmap(inputBitmap, bitmapMatrix, paint)
-
-        return@withContext output
+        val output = createBitmap(size, size)
+        return try {
+            Canvas(output).drawBitmap(this, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+            output.toCompressedByteArray(quality = 80)
+        } finally {
+            output.recycle()
+        }
     }
 
     private fun Bitmap.toCompressedByteArray(quality: Int): ByteArray {
-        return ByteArrayOutputStream(1024 * 64).use { stream ->
+        return ByteArrayOutputStream(1 * 1024 * 1024).use { stream ->
             val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Bitmap.CompressFormat.WEBP_LOSSY
             } else {

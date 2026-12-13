@@ -6,8 +6,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "06:00"
-      timezone: Europe/Amsterdam
+      time: "08:00"
+      timezone: Europe/Samara
     open-pull-requests-limit: 5
     groups:
       gradle-dependencies:
@@ -21,8 +21,8 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
-      time: "06:00"
-      timezone: Europe/Amsterdam
+      time: "08:00"
+      timezone: Europe/Samara
     open-pull-requests-limit: 5
     groups:
       github-actions:

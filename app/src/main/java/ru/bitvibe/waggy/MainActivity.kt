@@ -1,17 +1,18 @@
 package ru.bitvibe.waggy
 
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
-import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import ru.bitvibe.waggy.domain.preferences.ThemeMode
 import ru.bitvibe.waggy.domain.preferences.ThemePreferences
 import ru.bitvibe.waggy.presentation.common.AppRoot
 import ru.bitvibe.waggy.presentation.common.WaggyTheme
@@ -25,35 +26,42 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
+        setWaggyContent(themePreferences) { AppRoot() }
+    }
+}
+
+internal fun ComponentActivity.setWaggyContent(
+    themePreferences: ThemePreferences,
+    content: @Composable () -> Unit,
+) {
+    enableEdgeToEdge()
+
+    setContent {
+        val themeMode by themePreferences.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+        val useDarkTheme = when (themeMode) {
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
-        setContent {
-            val isDarkTheme by themePreferences.isDarkMode.collectAsStateWithLifecycle()
-            val useDarkTheme = isDarkTheme ?: isSystemInDarkTheme()
 
-            SideEffect {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        lightScrim = Color.TRANSPARENT,
-                        darkScrim = Color.TRANSPARENT,
-                        detectDarkMode = { useDarkTheme },
-                    ),
-                    navigationBarStyle = SystemBarStyle.auto(
-                        lightScrim = Color.TRANSPARENT,
-                        darkScrim = Color.TRANSPARENT,
-                        detectDarkMode = { useDarkTheme },
-                    ),
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isNavigationBarContrastEnforced = false
-                }
-            }
+        DisposableEffect(useDarkTheme) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.auto(
+                    lightScrim = Color.TRANSPARENT,
+                    darkScrim = Color.TRANSPARENT,
+                    detectDarkMode = { useDarkTheme },
+                ),
+                navigationBarStyle = SystemBarStyle.auto(
+                    lightScrim = Color.TRANSPARENT,
+                    darkScrim = Color.TRANSPARENT,
+                    detectDarkMode = { useDarkTheme },
+                ),
+            )
+            onDispose {}
+        }
 
-            WaggyTheme(darkTheme = useDarkTheme) {
-                AppRoot()
-            }
+        WaggyTheme(darkTheme = useDarkTheme) {
+            content()
         }
     }
 }

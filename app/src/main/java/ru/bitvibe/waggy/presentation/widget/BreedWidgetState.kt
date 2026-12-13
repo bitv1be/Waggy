@@ -12,14 +12,21 @@ sealed interface BreedWidgetState {
         val breedName: String,
         val foregroundImage: ByteArray?,
         val backgroundImage: ByteArray,
-        val subBreedName: String?
+        val subBreedName: String?,
+        // Older widget states already had the semicircle mask baked into the image.
+        val isFullPhoto: Boolean = false,
     ) : BreedWidgetState {
+        val displayName: String
+            get() = (subBreedName?.let { "$it $breedName" } ?: breedName)
+                .replaceFirstChar { it.uppercase() }
+
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (javaClass != other?.javaClass) return false
 
             other as Loaded
 
+            if (isFullPhoto != other.isFullPhoto) return false
             if (breedName != other.breedName) return false
             if (!foregroundImage.contentEquals(other.foregroundImage)) return false
             if (!backgroundImage.contentEquals(other.backgroundImage)) return false
@@ -33,7 +40,7 @@ sealed interface BreedWidgetState {
             result = 31 * result + (foregroundImage?.contentHashCode() ?: 0)
             result = 31 * result + backgroundImage.contentHashCode()
             result = 31 * result + (subBreedName?.hashCode() ?: 0)
-            return result
+            return 31 * result + isFullPhoto.hashCode()
         }
     }
 

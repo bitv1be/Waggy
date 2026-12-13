@@ -18,6 +18,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -36,14 +37,36 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
 import ru.bitvibe.waggy.R
+import ru.bitvibe.waggy.domain.preferences.WidgetPreferences
 import ru.bitvibe.waggy.presentation.common.createPhotoTones
 import ru.bitvibe.waggy.presentation.common.extractDominantPhotoColor
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface WidgetPreferencesEntryPoint {
+    fun widgetPreferences(): WidgetPreferences
+}
 
 object BreedAppWidget : GlanceAppWidget() {
     override val stateDefinition: GlanceStateDefinition<*> = BreedWidgetStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val preferences = EntryPointAccessors.fromApplication(
+            context,
+            WidgetPreferencesEntryPoint::class.java,
+        ).widgetPreferences()
+        BreedWidgetWorker.enqueuePeriodicWork(
+            context = context,
+            appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id),
+            period = preferences.updatePeriod.first(),
+        )
+
         provideContent {
             GlanceTheme {
                 when (val widgetState = currentState<BreedWidgetState>()) {
@@ -115,7 +138,7 @@ object BreedAppWidget : GlanceAppWidget() {
             createPhotoTones(
                 sourceArgb = it,
                 darkTheme = context.resources.configuration.uiMode and
-                    Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+                        Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
             )
         }
         val labelBackgroundColor = photoTones?.containerArgb?.let(::Color)

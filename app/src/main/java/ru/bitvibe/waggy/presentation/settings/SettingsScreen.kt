@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.bitvibe.waggy.R
 import ru.bitvibe.waggy.domain.models.Favorite
 import ru.bitvibe.waggy.domain.preferences.ThemeMode
+import ru.bitvibe.waggy.domain.preferences.WidgetPreferences
 import ru.bitvibe.waggy.presentation.settings.widgets.AboutSettingsCard
 import ru.bitvibe.waggy.presentation.settings.widgets.FavoriteItemCard
 import ru.bitvibe.waggy.presentation.settings.widgets.ThemeSettingsCard
@@ -61,7 +62,9 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isDarkTheme by viewModel.isDarkMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    val widgetPeriodMinutes by viewModel.widgetPeriodMinutes.collectAsStateWithLifecycle()
+    val widgetPeriodMinutes by viewModel.widgetPeriodMinutes.collectAsStateWithLifecycle(
+        initialValue = WidgetPreferences.DEFAULT_UPDATE_PERIOD
+    )
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 

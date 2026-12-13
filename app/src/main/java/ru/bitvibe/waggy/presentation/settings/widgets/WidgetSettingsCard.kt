@@ -13,11 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ru.bitvibe.waggy.R
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 @Composable
 fun WidgetSettingsCard(
-    widgetPeriodMinutes: Long,
-    onSetWidgetPeriod: (Long) -> Unit,
+    widgetPeriodMinutes: Duration,
+    onSetWidgetPeriod: (Duration) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -52,17 +54,16 @@ fun WidgetSettingsCard(
 @Composable
 private fun widgetPeriodOptions(): List<WidgetPeriodOption> {
     return listOf(
-        WidgetPeriodOption(-1L, R.string.widget_period_test),
-        WidgetPeriodOption(15L, R.string.widget_period_15_minutes),
-        WidgetPeriodOption(30L, R.string.widget_period_30_minutes),
-        WidgetPeriodOption(60L, R.string.widget_period_1_hour),
-        WidgetPeriodOption(180L, R.string.widget_period_3_hours),
-        WidgetPeriodOption(720L, R.string.widget_period_12_hours),
-        WidgetPeriodOption(1440L, R.string.widget_period_1_day),
+        WidgetPeriodOption(15.minutes, R.string.widget_period_15_minutes),
+        WidgetPeriodOption(30.minutes, R.string.widget_period_30_minutes),
+        WidgetPeriodOption(60.minutes, R.string.widget_period_1_hour),
+        WidgetPeriodOption(180.minutes, R.string.widget_period_3_hours),
+        WidgetPeriodOption(720.minutes, R.string.widget_period_12_hours),
+        WidgetPeriodOption(1440.minutes, R.string.widget_period_1_day),
     )
 }
 
 private data class WidgetPeriodOption(
-    val minutes: Long,
+    val minutes: Duration,
     val labelResource: Int,
 )

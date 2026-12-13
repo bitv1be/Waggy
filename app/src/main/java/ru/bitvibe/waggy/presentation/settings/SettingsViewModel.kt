@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,6 +32,7 @@ import ru.bitvibe.waggy.domain.usecase.UseCase
 import ru.bitvibe.waggy.presentation.widget.BreedWidgetReceiver
 import ru.bitvibe.waggy.presentation.widget.BreedWidgetWorker
 import javax.inject.Inject
+import kotlin.time.Duration
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -53,7 +53,7 @@ class SettingsViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     val isDarkMode: Flow<ThemeMode> = themePreferences.themeMode
-    val widgetPeriodMinutes: StateFlow<Long> = widgetPreferences.updatePeriodMinutes
+    val widgetPeriodMinutes: Flow<Duration> = widgetPreferences.updatePeriod
 
     init {
         loadFavorites()
@@ -279,9 +279,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun setWidgetPeriod(minutes: Long) {
+    private fun setWidgetPeriod(period: Duration) {
         viewModelScope.launch(Dispatchers.IO) {
-            widgetPreferences.setUpdatePeriodMinutes(minutes)
+            widgetPreferences.setUpdatePeriod(period)
 
             // Re-enqueue work for all widgets with the new interval
             val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -289,7 +289,7 @@ class SettingsViewModel @Inject constructor(
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
 
             appWidgetIds.forEach { appWidgetId ->
-                BreedWidgetWorker.enqueuePeriodicWork(context, appWidgetId, force = true)
+                BreedWidgetWorker.enqueuePeriodicWork(context, appWidgetId, period, force = true)
             }
         }
     }

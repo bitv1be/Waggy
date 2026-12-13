@@ -3,6 +3,7 @@ package ru.bitvibe.waggy.presentation.settings
 import ru.bitvibe.waggy.domain.models.AppUpdate
 import ru.bitvibe.waggy.domain.models.Favorite
 import ru.bitvibe.waggy.domain.preferences.ThemeMode
+import kotlin.time.Duration
 
 data class SettingsUiState(
     val favorites: List<Favorite> = emptyList(),
@@ -16,7 +17,7 @@ sealed interface SettingsEvent {
     data class OnRemove(val favorite: Favorite) : SettingsEvent
     data object OnClearAll : SettingsEvent
     data class OnSetTheme(val mode: ThemeMode) : SettingsEvent
-    data class OnSetWidgetPeriod(val minutes: Long) : SettingsEvent
+    data class OnSetWidgetPeriod(val minutes: Duration) : SettingsEvent
     data object OnCheckForUpdate : SettingsEvent
     data object OnDownloadUpdate : SettingsEvent
     data object OnInstallerLaunched : SettingsEvent

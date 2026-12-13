@@ -171,6 +171,11 @@ dependencies {
     implementation(libs.hilt.work)
     ksp(libs.hilt.compiler)
     ksp(libs.hilt.compiler.androidx)
+    constraints {
+        add("ksp", libs.kotlin.metadata.jvm) {
+            because("Hilt 2.61's metadata reader cannot parse Kotlin 2.5 classes")
+        }
+    }
 
     // Retrofit + Kotlin serialization
     implementation(libs.retrofit2.retrofit)

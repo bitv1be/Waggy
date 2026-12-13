@@ -22,8 +22,6 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -47,12 +45,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import ru.bitvibe.waggy.BuildConfig
 import ru.bitvibe.waggy.R
-import ru.bitvibe.waggy.data.preferences.WidgetPreferencesImpl
 import ru.bitvibe.waggy.domain.usecase.GetRandomFavoriteBreedUseCase
 import ru.bitvibe.waggy.domain.usecase.UseCase
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.time.Duration
 
 @HiltWorker
 class BreedWidgetWorker @AssistedInject constructor(
@@ -62,7 +60,6 @@ class BreedWidgetWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     companion object {
         const val APP_WIDGET_ID_EXTRA = "app_widget_id_extra"
-        private const val ONE_TIME_POSTFIX = "_onetime"
         private const val TAG = "BreedWidgetWorker"
 
         private val SEGMENTER_OPTIONS = SubjectSegmenterOptions.Builder()
@@ -72,7 +69,8 @@ class BreedWidgetWorker @AssistedInject constructor(
         fun enqueuePeriodicWork(
             context: Context,
             appWidgetId: Int,
-            force: Boolean = false
+            period: Duration,
+            force: Boolean = false,
         ) {
             val workManager = WorkManager.getInstance(context)
             val inputData = Data.Builder()
@@ -80,42 +78,26 @@ class BreedWidgetWorker @AssistedInject constructor(
                 .build()
 
             val uniqueWorkName = "${BreedWidgetWorker::class.java.simpleName}-$appWidgetId"
-            val prefs = WidgetPreferencesImpl(context)
-            val intervalMinutes = prefs.updatePeriodMinutes.value
+            val request = PeriodicWorkRequestBuilder<BreedWidgetWorker>(
+                period.inWholeMinutes,
+                TimeUnit.MINUTES,
+            ).setInputData(inputData).build()
 
-            if (intervalMinutes == -1L) {
-                workManager.cancelUniqueWork(uniqueWorkName)
-
-                val oneTimeRequest = OneTimeWorkRequestBuilder<BreedWidgetWorker>()
-                    .setInitialDelay(30, TimeUnit.SECONDS)
-                    .setInputData(inputData)
-                    .build()
-                workManager.enqueueUniqueWork(
-                    uniqueWorkName + ONE_TIME_POSTFIX,
-                    ExistingWorkPolicy.APPEND_OR_REPLACE,
-                    oneTimeRequest
-                )
-            } else {
-                workManager.cancelUniqueWork(uniqueWorkName + ONE_TIME_POSTFIX)
-
-                val request =
-                    PeriodicWorkRequestBuilder<BreedWidgetWorker>(intervalMinutes, TimeUnit.MINUTES)
-                        .setInputData(inputData)
-                        .build()
-
-                workManager.enqueueUniquePeriodicWork(
-                    uniqueWorkName = uniqueWorkName,
-                    existingPeriodicWorkPolicy = if (force) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
-                    request = request
-                )
-            }
+            workManager.enqueueUniquePeriodicWork(
+                uniqueWorkName = uniqueWorkName,
+                existingPeriodicWorkPolicy = if (force) {
+                    ExistingPeriodicWorkPolicy.UPDATE
+                } else {
+                    ExistingPeriodicWorkPolicy.KEEP
+                },
+                request = request,
+            )
         }
 
         fun cancel(context: Context, appWidgetId: Int) {
             val uniqueWorkName = "${BreedWidgetWorker::class.java.simpleName}-$appWidgetId"
             val workManager = WorkManager.getInstance(context)
             workManager.cancelUniqueWork(uniqueWorkName)
-            workManager.cancelUniqueWork(uniqueWorkName + ONE_TIME_POSTFIX)
         }
     }
 
@@ -319,7 +301,7 @@ class BreedWidgetWorker @AssistedInject constructor(
     }
 
     private fun Bitmap.toCompressedByteArray(quality: Int): ByteArray {
-        return ByteArrayOutputStream(1024 * 64).use { stream ->
+        return ByteArrayOutputStream(1 * 1024 * 1024).use { stream ->
             val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Bitmap.CompressFormat.WEBP_LOSSY
             } else {

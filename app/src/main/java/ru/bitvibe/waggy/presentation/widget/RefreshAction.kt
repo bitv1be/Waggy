@@ -27,14 +27,20 @@ class RefreshAction : ActionCallback {
 
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
 
-        val inputData = Data.Builder()
-            .putInt(BreedWidgetWorker.APP_WIDGET_ID_EXTRA, appWidgetId)
-            .build()
+        enqueue(context, appWidgetId)
+    }
 
-        val refreshRequest = OneTimeWorkRequestBuilder<BreedWidgetWorker>()
-            .setInputData(inputData)
-            .build()
+    companion object {
+        fun enqueue(context: Context, appWidgetId: Int) {
+            val inputData = Data.Builder()
+                .putInt(BreedWidgetWorker.APP_WIDGET_ID_EXTRA, appWidgetId)
+                .build()
 
-        WorkManager.getInstance(context).enqueue(refreshRequest)
+            val refreshRequest = OneTimeWorkRequestBuilder<BreedWidgetWorker>()
+                .setInputData(inputData)
+                .build()
+
+            WorkManager.getInstance(context).enqueue(refreshRequest)
+        }
     }
 }

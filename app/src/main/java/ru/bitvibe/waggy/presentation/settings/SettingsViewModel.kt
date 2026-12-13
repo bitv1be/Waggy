@@ -30,9 +30,7 @@ import ru.bitvibe.waggy.domain.usecase.ToggleBreedFavoriteUseCase
 import ru.bitvibe.waggy.domain.usecase.ToggleBreedParams
 import ru.bitvibe.waggy.domain.usecase.UseCase
 import ru.bitvibe.waggy.presentation.widget.BreedWidgetReceiver
-import ru.bitvibe.waggy.presentation.widget.BreedWidgetWorker
 import javax.inject.Inject
-import kotlin.time.Duration
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -53,7 +51,12 @@ class SettingsViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     val isDarkMode: Flow<ThemeMode> = themePreferences.themeMode
-    val widgetPeriodMinutes: Flow<Duration> = widgetPreferences.updatePeriod
+
+    fun widgetIds(): List<Int> = AppWidgetManager.getInstance(context)
+        .getAppWidgetIds(ComponentName(context, BreedWidgetReceiver::class.java))
+        .sorted()
+
+    fun widgetSettings(id: Int?) = widgetPreferences.settings(id)
 
     init {
         loadFavorites()
@@ -65,7 +68,6 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.OnRemove -> removeFavorite(event.favorite)
             is SettingsEvent.OnClearAll -> clearAllFavorites()
             is SettingsEvent.OnSetTheme -> setThemeMode(event.mode)
-            is SettingsEvent.OnSetWidgetPeriod -> setWidgetPeriod(event.minutes)
             SettingsEvent.OnCheckForUpdate -> checkForUpdate()
             SettingsEvent.OnDownloadUpdate -> downloadUpdate()
             SettingsEvent.OnInstallerLaunched -> markUpdateDownloaded()
@@ -276,21 +278,6 @@ class SettingsViewModel @Inject constructor(
     private fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch(Dispatchers.IO) {
             themePreferences.setThemeMode(mode)
-        }
-    }
-
-    private fun setWidgetPeriod(period: Duration) {
-        viewModelScope.launch(Dispatchers.IO) {
-            widgetPreferences.setUpdatePeriod(period)
-
-            // Re-enqueue work for all widgets with the new interval
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val componentName = ComponentName(context, BreedWidgetReceiver::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-
-            appWidgetIds.forEach { appWidgetId ->
-                BreedWidgetWorker.enqueuePeriodicWork(context, appWidgetId, period, force = true)
-            }
         }
     }
 }

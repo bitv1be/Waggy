@@ -27,6 +27,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".presentation.widget.settings.WidgetSettingsActivity"
+            android:exported="true"
+            android:label="@string/widget_settings_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <receiver
             android:name=".presentation.widget.BreedWidgetReceiver"
             android:description="@string/widget_description"

@@ -1,5 +1,6 @@
 package ru.bitvibe.waggy.presentation.settings
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -33,7 +34,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,15 +48,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.bitvibe.waggy.R
 import ru.bitvibe.waggy.domain.models.Favorite
 import ru.bitvibe.waggy.domain.preferences.ThemeMode
-import ru.bitvibe.waggy.domain.preferences.WidgetPreferences
+import ru.bitvibe.waggy.domain.preferences.WidgetSettings
 import ru.bitvibe.waggy.presentation.settings.widgets.AboutSettingsCard
 import ru.bitvibe.waggy.presentation.settings.widgets.FavoriteItemCard
 import ru.bitvibe.waggy.presentation.settings.widgets.ThemeSettingsCard
 import ru.bitvibe.waggy.presentation.settings.widgets.WidgetSettingsCard
+import ru.bitvibe.waggy.presentation.widget.settings.WidgetSettingsActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,9 +68,10 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isDarkTheme by viewModel.isDarkMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    val widgetPeriodMinutes by viewModel.widgetPeriodMinutes.collectAsStateWithLifecycle(
-        initialValue = WidgetPreferences.DEFAULT_UPDATE_PERIOD
-    )
+    var widgetIds by remember { mutableStateOf(emptyList<Int>()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        widgetIds = viewModel.widgetIds()
+    }
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -151,12 +158,25 @@ fun SettingsScreen(
 
             item(key = "widget") {
                 SettingsSection(title = stringResource(R.string.widget_section)) {
-                    WidgetSettingsCard(
-                        widgetPeriodMinutes = widgetPeriodMinutes,
-                        onSetWidgetPeriod = {
-                            viewModel.onEvent(SettingsEvent.OnSetWidgetPeriod(it))
-                        },
-                    )
+                    val targets: List<Int?> = widgetIds.ifEmpty { listOf(null) }
+                    targets.forEachIndexed { index, id ->
+                        val settings by remember(id) { viewModel.widgetSettings(id) }
+                            .collectAsStateWithLifecycle(initialValue = WidgetSettings())
+                        WidgetSettingsCard(
+                            title = if (targets.size == 1) {
+                                stringResource(R.string.widget_settings_title)
+                            } else {
+                                stringResource(R.string.widget_number, index + 1)
+                            },
+                            settings = settings,
+                            onClick = {
+                                val intent = Intent(context, WidgetSettingsActivity::class.java)
+                                if (id != null) intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
                 }
             }
 

@@ -27,6 +27,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
@@ -148,12 +149,13 @@ object BreedAppWidget : GlanceAppWidget() {
         val breedText = state.subBreedName?.let { "$it ${state.breedName}" }
             ?: state.breedName
         val displayName = breedText.replaceFirstChar { it.uppercase() }
+        val photoScale = ContentScale.Fit
 
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .cornerRadius(24.dp)
-                .background(ImageProvider(backgroundBitmap))
+                .background(ImageProvider(backgroundBitmap), contentScale = photoScale)
                 .clickable(onClick = actionRunCallback<RefreshAction>()),
         ) {
             if (state.foregroundImage != null) {
@@ -170,6 +172,7 @@ object BreedAppWidget : GlanceAppWidget() {
                         displayName,
                     ),
                     modifier = GlanceModifier.fillMaxSize(),
+                    contentScale = photoScale,
                 )
             }
             Column(
